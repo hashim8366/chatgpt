@@ -187,10 +187,42 @@
             justify-content: flex-end;
             padding: 30px;
             transform: translateY(0);
+            pointer-events: auto; /* Default */
         }
         #lock-screen.unlocked {
             transform: translateY(-100%);
+            pointer-events: none !important; /* Force Disable when hidden */
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            /* z-index: -1 !important; removed to fix interception */
+            visibility: hidden;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s 0.4s;
         }
+        #pin-pad {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #222;
+            z-index: 300; /* Ensure above everything including lock screen (100) and status bar (200) */
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            transform: translateY(0);
+        }
+        #pin-pad.visible { display: flex !important; }
+        .pin-dots { display: flex; gap: 10px; margin-bottom: 30px; }
+        .pin-dot { width: 15px; height: 15px; border: 2px solid white; border-radius: 50%; }
+        .pin-dot.filled { background: white; }
+        .pin-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .pin-key {
+            width: 70px; height: 70px;
+            border: 2px solid #555;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .pin-key:active { background: white; color: black; }
 
         #lock-time {
             font-size: 64px;
@@ -213,6 +245,9 @@
             /* Hide scrollbar */
             -ms-overflow-style: none;
             scrollbar-width: none;
+            background-attachment: fixed;
+            background-position: center;
+            background-size: cover;
         }
         #start-screen::-webkit-scrollbar {
             display: none;
@@ -238,6 +273,11 @@
             overflow: hidden;
             cursor: pointer;
             transition: transform 0.1s linear;
+        }
+
+        .tile.transparent {
+            background-color: rgba(0,0,0,0.2) !important;
+            backdrop-filter: blur(2px);
         }
 
         .tile:active {
@@ -728,7 +768,7 @@
                         <div class="toggle-btn active" id="toggle-wifi"><div style="font-size:24px;">📶</div><div class="toggle-label">Wi-Fi</div></div>
                         <div class="toggle-btn" id="toggle-bt"><div style="font-size:24px;">ᛒ</div><div class="toggle-label">Bluetooth</div></div>
                         <div class="toggle-btn" id="toggle-rotate"><div style="font-size:24px;">⟳</div><div class="toggle-label">Rotation</div></div>
-                        <div class="toggle-btn" id="toggle-plane"><div style="font-size:24px;">✈</div><div class="toggle-label">Airplane</div></div>
+                        <div class="toggle-btn" id="toggle-plane" onclick="toggleAirplaneMode()"><div style="font-size:24px;">✈</div><div class="toggle-label">Airplane</div></div>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                         <span style="font-size: 14px; text-transform: uppercase; font-weight: bold;">Notifications</span>
@@ -750,6 +790,20 @@
                     <div style="flex: 1;"></div>
                     <h1 id="lock-time">12:00</h1>
                     <div id="lock-date">Monday, January 1</div>
+                </div>
+
+                <div id="pin-pad">
+                    <h3 style="margin-bottom:30px; font-weight:300;">Enter PIN</h3>
+                    <div class="pin-dots">
+                        <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+                    </div>
+                    <div class="pin-keys">
+                        <div class="pin-key" onclick="enterPin('1')">1</div><div class="pin-key" onclick="enterPin('2')">2</div><div class="pin-key" onclick="enterPin('3')">3</div>
+                        <div class="pin-key" onclick="enterPin('4')">4</div><div class="pin-key" onclick="enterPin('5')">5</div><div class="pin-key" onclick="enterPin('6')">6</div>
+                        <div class="pin-key" onclick="enterPin('7')">7</div><div class="pin-key" onclick="enterPin('8')">8</div><div class="pin-key" onclick="enterPin('9')">9</div>
+                        <div style="width:70px;"></div><div class="pin-key" onclick="enterPin('0')">0</div><div class="pin-key" style="border:none; font-size:16px;" onclick="enterPin('back')">DEL</div>
+                    </div>
+                    <div style="margin-top:20px; font-size:12px; color:#aaa; cursor:pointer;" onclick="emergencyCall()">Emergency Call</div>
                 </div>
 
                 <div id="start-screen" class="view">
@@ -816,6 +870,9 @@
         let currentView = 'lock-screen';
         let isLocked = true;
 
+        // Load Settings
+        const savedSettings = JSON.parse(localStorage.getItem('wp81_settings')) || {};
+
         const views = {
             lock: document.getElementById('lock-screen'),
             start: document.getElementById('start-screen'),
@@ -829,6 +886,68 @@
         let isActionCenterOpen = false;
         let volumeLevel = 10;
         let volumeTimeout;
+        let batteryLevel = 85;
+        let isCharging = false;
+        let wifiStrength = 3; // 0-3
+        let airplaneMode = false;
+
+        // Audio Engine
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration) {
+            if(volumeLevel === 0) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime((volumeLevel/30) * 0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playClick() { playTone(1200, 'sine', 0.05); }
+        function playLock() { playTone(400, 'triangle', 0.1); }
+        function playUnlock() { playTone(600, 'triangle', 0.1); }
+        function playToastSound() {
+            setTimeout(() => playTone(800, 'sine', 0.1), 0);
+            setTimeout(() => playTone(1200, 'sine', 0.2), 100);
+        }
+
+        // Global Click Sound
+        document.addEventListener('click', (e) => {
+            if(e.target.closest('button') || e.target.closest('.tile') || e.target.closest('.app-item') || e.target.closest('.nav-icon') || e.target.closest('.kb-key')) {
+                playClick();
+            }
+        });
+
+        // Power & Network Simulation
+        setInterval(() => {
+            // Battery Logic
+            if(isCharging) {
+                if(batteryLevel < 100) batteryLevel++;
+            } else {
+                if(batteryLevel > 0 && Math.random() > 0.95) batteryLevel--;
+            }
+            document.getElementById('status-battery').textContent = isCharging ? '⚡' + batteryLevel + '%' : '🔋' + batteryLevel + '%';
+
+            // WiFi Logic
+            if(airplaneMode) {
+                document.getElementById('status-wifi').textContent = '✈';
+                document.getElementById('status-signal').style.display = 'none';
+                document.getElementById('toggle-plane').classList.add('active');
+            } else {
+                document.getElementById('toggle-plane').classList.remove('active');
+                if(Math.random() > 0.8) {
+                    wifiStrength = Math.floor(Math.random() * 4);
+                }
+                const signal = ['  ','. ','..','...'][wifiStrength];
+                // Using simple text, could be icons
+                document.getElementById('status-wifi').textContent = '📶';
+                document.getElementById('status-signal').style.display = 'inline';
+            }
+        }, 2000);
 
         window.toggleActionCenter = function() {
             if (isLocked) return;
@@ -857,6 +976,7 @@
 
         // Toast System
         window.showToast = function(title, message, appColor) {
+            playToastSound();
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
             toast.className = 'toast';
@@ -898,10 +1018,17 @@
 
         // Toggle logic
         document.querySelectorAll('.toggle-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                this.classList.toggle('active');
-            });
+            if(btn.id !== 'toggle-plane') {
+                btn.addEventListener('click', function() {
+                    this.classList.toggle('active');
+                });
+            }
         });
+
+        window.toggleAirplaneMode = function() {
+            airplaneMode = !airplaneMode;
+            // UI update handled by interval loop
+        };
 
         // --- Clock & System ---
         function updateClock() {
@@ -929,7 +1056,10 @@
             hideKeyboard();
             // Update classes for transitions
             if (viewId === 'lock-screen') {
-                views.lock.classList.remove('unlocked');
+                views.lock.style.display = 'flex'; // Reset display
+                // Force visibility for re-entry
+                views.lock.style.visibility = 'visible';
+                setTimeout(() => views.lock.classList.remove('unlocked'), 10);
                 isLocked = true;
                 historyStack = [];
             } else if (viewId === 'start-screen') {
@@ -951,14 +1081,93 @@
             currentView = viewId;
         }
 
+        // Security Logic
+        let pinEnabled = savedSettings.pinEnabled || false;
+        let currentPin = '';
+        const correctPin = '1234';
+
         // Lock Screen Unlock
-        views.lock.addEventListener('click', () => {
-            navigateTo('start-screen');
-            // Mock toast
-            setTimeout(() => {
-                showToast('Welcome', 'Simulated Windows Phone 8.1');
-            }, 1000);
+        views.lock.addEventListener('click', (e) => {
+            // Prevent immediate closing if we are clicking specific elements
+            if(e.target.closest('.pin-key')) return;
+
+            playClick();
+            if(pinEnabled) {
+                // Ensure z-index is high enough via class
+                document.getElementById('pin-pad').classList.add('visible');
+                // Force display flex via inline style as backup to ensure visibility
+                document.getElementById('pin-pad').style.display = 'flex';
+            } else {
+                playUnlock();
+                navigateTo('start-screen');
+                // Mock toast
+                setTimeout(() => {
+                    showToast('Welcome', 'Simulated Windows Phone 8.1');
+                }, 1000);
+            }
         });
+
+        window.enterPin = function(val) {
+            playClick();
+            if(val === 'back') {
+                currentPin = currentPin.slice(0, -1);
+            } else {
+                if(currentPin.length < 4) currentPin += val;
+            }
+            updatePinDots();
+            if(currentPin.length === 4) {
+                setTimeout(() => {
+                    if(currentPin === correctPin) {
+                        playUnlock();
+                        document.getElementById('pin-pad').classList.remove('visible');
+                        document.getElementById('pin-pad').style.display = 'none';
+                        navigateTo('start-screen');
+                        currentPin = '';
+                        updatePinDots();
+                    } else {
+                        // shake
+                        const pp = document.getElementById('pin-pad');
+                        pp.style.transform = 'translateX(10px)';
+                        setTimeout(() => pp.style.transform = 'translateX(-10px)', 50);
+                        setTimeout(() => pp.style.transform = 'translateX(10px)', 100);
+                        setTimeout(() => pp.style.transform = 'translateX(0)', 150);
+                        currentPin = '';
+                        updatePinDots();
+                    }
+                }, 200);
+            }
+        };
+
+        function updatePinDots() {
+            const dots = document.querySelectorAll('.pin-dot');
+            dots.forEach((d, i) => {
+                if(i < currentPin.length) d.classList.add('filled');
+                else d.classList.remove('filled');
+            });
+        }
+
+        window.emergencyCall = function() {
+            showToast('Emergency', 'Dialing 911...');
+        }
+
+        window.togglePin = function() {
+            pinEnabled = !pinEnabled;
+            saveSetting('pinEnabled', pinEnabled);
+            updatePinBtn();
+        };
+
+        function updatePinBtn() {
+            const btn = document.getElementById('btn-pin-toggle');
+            if(btn) {
+                btn.textContent = pinEnabled ? 'Turn PIN Off' : 'Turn PIN On';
+                btn.style.background = pinEnabled ? 'var(--accent-color)' : 'transparent';
+            }
+        }
+
+        function saveSetting(key, val) {
+            savedSettings[key] = val;
+            localStorage.setItem('wp81_settings', JSON.stringify(savedSettings));
+        }
 
         // Start -> App List (Button)
         document.getElementById('btn-to-list').addEventListener('click', (e) => {
@@ -1094,6 +1303,11 @@
                 render: () => `
                     <h3 style="font-weight:300; margin-bottom:10px;">theme</h3>
 
+                    <p style="margin-bottom:10px; opacity:0.8;">Security</p>
+                    <div style="margin-bottom:20px;">
+                        <button id="btn-pin-toggle" style="padding:10px; width:100%; border:2px solid white; background:transparent; color:white;" onclick="togglePin()">Turn PIN On</button>
+                    </div>
+
                     <p style="margin-bottom:10px; opacity:0.8;">Background</p>
                     <div style="margin-bottom:20px;">
                          <button style="padding:10px; border:2px solid white; background:transparent; color:white; margin-right:10px;" onclick="setTheme('dark')">Dark</button>
@@ -1111,6 +1325,13 @@
                     <div style="display:flex; gap:10px; overflow-x:auto;">
                          ${['https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=200','https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=200'].map(u =>
                             `<img src="${u}" style="width:60px; height:100px; object-fit:cover; border:2px solid #555;" onclick="setLockScreen('${u}')">`
+                         ).join('')}
+                    </div>
+
+                    <h3 style="font-weight:300; margin-top:20px; margin-bottom:10px;">start background</h3>
+                    <div style="display:flex; gap:10px; overflow-x:auto; padding-bottom:20px;">
+                         ${['https://images.unsplash.com/photo-1534067783865-9a28f58c8adb?w=200','https://images.unsplash.com/photo-1501854140884-074bf86ee91c?w=200'].map(u =>
+                            `<img src="${u}" style="width:60px; height:100px; object-fit:cover; border:2px solid #555;" onclick="setStartBackground('${u}')">`
                          ).join('')}
                     </div>
                 `
@@ -1162,14 +1383,208 @@
             'calendar': {
                 title: 'Calendar',
                 render: () => `
-                    <div style="text-align: center; margin-top: 20px;">
+                    <div style="text-align: center; margin-top: 20px; display:flex; flex-direction:column; height:100%;">
                         <h2 style="font-weight:300;">${new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h2>
                         <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 20px; font-size:14px;">
                             <div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
-                            ${Array.from({length: 30}, (_, i) => `<div style="padding: 10px; background: #333; opacity:${(i%7===0 || i%7===6)?0.5:1};">${i+1}</div>`).join('')}
+                            ${Array.from({length: 30}, (_, i) => `<div style="padding: 10px; background: #333; opacity:${(i%7===0 || i%7===6)?0.5:1}; cursor:pointer;" onclick="showToast('Calendar','No events')">${i+1}</div>`).join('')}
                         </div>
+                        <div style="flex:1; margin-top:20px; border-top:1px solid #444; padding:10px; text-align:left;">
+                             <div style="font-size:24px; font-weight:300; margin-bottom:10px;">agenda</div>
+                             <div style="margin-bottom:10px;">
+                                <span style="color:var(--accent-color);">10:00 AM</span> Meeting with Boss
+                             </div>
+                             <div style="margin-bottom:10px;">
+                                <span style="color:var(--accent-color);">1:00 PM</span> Lunch
+                             </div>
+                        </div>
+                        <div style="padding:15px; background:#222; margin-top:auto; font-size:24px; cursor:pointer;" onclick="showToast('Calendar','Event added (Dummy)')">+</div>
                     </div>
                 `
+            },
+            'cortana': {
+                title: 'Cortana',
+                render: () => {
+                     setTimeout(() => {
+                         window.cortanaAsk = () => {
+                             const inp = document.getElementById('cortana-input');
+                             const val = inp.value.toLowerCase();
+                             const resp = document.getElementById('cortana-resp');
+                             resp.innerHTML = '';
+
+                             if(!val) return;
+
+                             setTimeout(() => {
+                                 let reply = "I can't do that yet.";
+                                 if(val.includes('joke')) reply = "Why did the developer go broke? Because he used up all his cache.";
+                                 else if(val.includes('time')) reply = "It's " + new Date().toLocaleTimeString();
+                                 else if(val.includes('weather')) reply = "Looks like 18°C and cloudy.";
+                                 else if(val.includes('open')) {
+                                     const app = appList.find(a => val.includes(a.name.toLowerCase()));
+                                     if(app) {
+                                         openApp(app.id);
+                                         return;
+                                     } else reply = "I couldn't find that app.";
+                                 }
+                                 resp.innerHTML = `<div style="font-size:24px; font-weight:300; margin-bottom:20px;">${reply}</div>`;
+                             }, 500);
+                         }
+                     }, 0);
+                     return `
+                        <div style="padding:20px; height:100%; display:flex; flex-direction:column; background:#000;">
+                            <div style="width:100px; height:100px; border:10px solid var(--accent-color); border-radius:50%; margin:20px auto; display:flex; justify-content:center; align-items:center;">
+                                <div style="width:20px; height:20px; background:white; border-radius:50%; animation:pulse 2s infinite;"></div>
+                            </div>
+                            <div style="flex:1; display:flex; align-items:center; justify-content:center; text-align:center;" id="cortana-resp">
+                                <div style="font-size:24px; font-weight:300;">Ask me anything.</div>
+                            </div>
+                            <div style="display:flex; border:2px solid #444;">
+                                <input id="cortana-input" type="text" style="flex:1; background:transparent; border:none; color:white; padding:15px; font-size:18px;" placeholder="Type here...">
+                                <button style="background:transparent; border:none; font-size:24px; padding:0 15px; cursor:pointer;" onclick="cortanaAsk()">→</button>
+                            </div>
+                            <style>@keyframes pulse { 0% { transform:scale(1); opacity:1; } 50% { transform:scale(2); opacity:0; } 100% { transform:scale(1); opacity:1; } }</style>
+                        </div>
+                     `;
+                }
+            },
+            'games': {
+                title: 'Games',
+                render: () => {
+                     // Simple Snake Game Logic
+                     setTimeout(() => {
+                         const cvs = document.getElementById('snake-game');
+                         if(!cvs) return;
+                         const ctx = cvs.getContext('2d');
+                         let snake = [{x:10, y:10}];
+                         let food = {x:15, y:15};
+                         let dx = 1, dy = 0;
+                         let score = 0;
+                         let gameInterval;
+
+                         window.startGame = () => {
+                             if(gameInterval) clearInterval(gameInterval);
+                             snake = [{x:10, y:10}];
+                             score = 0;
+                             dx = 1; dy = 0;
+                             gameInterval = setInterval(gameLoop, 100);
+                             document.getElementById('start-btn').style.display = 'none';
+                         };
+
+                         window.gameDir = (d) => {
+                             if(d === 'up' && dy === 0) { dx = 0; dy = -1; }
+                             if(d === 'down' && dy === 0) { dx = 0; dy = 1; }
+                             if(d === 'left' && dx === 0) { dx = -1; dy = 0; }
+                             if(d === 'right' && dx === 0) { dx = 1; dy = 0; }
+                         };
+
+                         function gameLoop() {
+                             const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+
+                             // Wrap
+                             if(head.x < 0) head.x = 19;
+                             if(head.x > 19) head.x = 0;
+                             if(head.y < 0) head.y = 19;
+                             if(head.y > 19) head.y = 0;
+
+                             // Collision
+                             if(snake.some(s => s.x === head.x && s.y === head.y)) {
+                                 clearInterval(gameInterval);
+                                 document.getElementById('start-btn').style.display = 'flex';
+                                 document.getElementById('start-btn').textContent = 'Game Over. Restart?';
+                                 return;
+                             }
+
+                             snake.unshift(head);
+                             if(head.x === food.x && head.y === food.y) {
+                                 score++;
+                                 food = {x: Math.floor(Math.random()*20), y: Math.floor(Math.random()*20)};
+                             } else {
+                                 snake.pop();
+                             }
+
+                             // Draw
+                             ctx.fillStyle = '#000';
+                             ctx.fillRect(0,0,300,300);
+                             ctx.fillStyle = '#00a400';
+                             snake.forEach(s => ctx.fillRect(s.x*15, s.y*15, 14, 14));
+                             ctx.fillStyle = '#d24726';
+                             ctx.fillRect(food.x*15, food.y*15, 14, 14);
+
+                             document.getElementById('game-score').innerText = 'Score: ' + score;
+                         }
+
+                         // Initial Draw
+                         ctx.fillStyle = '#000';
+                         ctx.fillRect(0,0,300,300);
+                     }, 0);
+
+                     return `
+                        <div style="height:100%; background:#222; display:flex; flex-direction:column; align-items:center;">
+                            <div style="width:100%; padding:10px; background:#00a400; font-weight:bold; display:flex; justify-content:space-between;">
+                                <span>Snake</span>
+                                <span id="game-score">Score: 0</span>
+                            </div>
+                            <div style="position:relative; width:300px; height:300px; margin-top:20px; border:2px solid #444;">
+                                <canvas id="snake-game" width="300" height="300"></canvas>
+                                <div id="start-btn" onclick="startGame()" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); display:flex; justify-content:center; align-items:center; cursor:pointer; font-size:24px;">Start Game</div>
+                            </div>
+                            <div style="flex:1; width:100%; display:grid; grid-template-columns:1fr 1fr 1fr; grid-template-rows:1fr 1fr; gap:5px; padding:10px;">
+                                <div></div><div style="background:#444; display:flex; justify-content:center; align-items:center; font-size:30px;" onclick="gameDir('up')">↑</div><div></div>
+                                <div style="background:#444; display:flex; justify-content:center; align-items:center; font-size:30px;" onclick="gameDir('left')">←</div>
+                                <div style="background:#444; display:flex; justify-content:center; align-items:center; font-size:30px;" onclick="gameDir('down')">↓</div>
+                                <div style="background:#444; display:flex; justify-content:center; align-items:center; font-size:30px;" onclick="gameDir('right')">→</div>
+                            </div>
+                        </div>
+                     `;
+                }
+            },
+            'files': {
+                title: 'Files',
+                render: () => {
+                     return `
+                        <div style="padding:10px;">
+                            <div style="margin-bottom:20px; font-size:40px; font-weight:100;">this device</div>
+                            <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                                ${['Documents','Downloads','Music','Pictures','Ringtones','Videos'].map(f => `
+                                    <div style="width:145px; height:100px; background:#222; padding:10px; display:flex; flex-direction:column; justify-content:flex-end; border-left:5px solid #666;" onclick="showToast('Files','Opening ${f}...')">
+                                        <div style="font-weight:bold;">${f}</div>
+                                        <div style="font-size:12px; color:#aaa;">0 files</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div style="margin-top:20px; font-size:24px; font-weight:100;">sd card</div>
+                            <div style="color:#aaa; font-style:italic; padding:10px;">Not inserted</div>
+                        </div>
+                     `;
+                }
+            },
+            'maps': {
+                title: 'Maps',
+                render: () => {
+                     setTimeout(() => {
+                         let zoom = 1;
+                         const map = document.getElementById('map-view');
+                         window.mapZoom = (d) => {
+                             zoom = Math.max(0.5, Math.min(3, zoom + d));
+                             map.style.transform = `scale(${zoom})`;
+                         };
+                     }, 0);
+                     return `
+                        <div style="height:100%; position:relative; overflow:hidden; background:#e5e3df;">
+                            <div id="map-view" style="width:100%; height:100%; transition:transform 0.2s;">
+                                <!-- Simple CSS grid to look like a map -->
+                                <div style="position:absolute; top:50%; left:50%; width:800px; height:800px; transform:translate(-50%,-50%); background:repeating-linear-gradient(#fff 0 10px, transparent 10px 100px), repeating-linear-gradient(90deg, #fff 0 10px, transparent 10px 100px); background-color:#e5e3df;"></div>
+                                <div style="position:absolute; top:40%; left:40%; width:200px; height:20px; background:#aadaff; transform:rotate(45deg);"></div>
+                                <div style="position:absolute; top:60%; left:20%; width:300px; height:30px; background:#aadaff; transform:rotate(-15deg);"></div>
+                                <div style="position:absolute; top:50%; left:50%; width:20px; height:20px; background:var(--accent-color); border-radius:50%; border:3px solid white; transform:translate(-50%,-50%); box-shadow:0 0 10px rgba(0,0,0,0.3);"></div>
+                            </div>
+                            <div style="position:absolute; bottom:20px; right:20px; display:flex; flex-direction:column; gap:10px;">
+                                <button style="width:40px; height:40px; background:white; color:black; border:none; font-size:24px; box-shadow:0 2px 5px rgba(0,0,0,0.3);" onclick="mapZoom(0.5)">+</button>
+                                <button style="width:40px; height:40px; background:white; color:black; border:none; font-size:24px; box-shadow:0 2px 5px rgba(0,0,0,0.3);" onclick="mapZoom(-0.5)">-</button>
+                            </div>
+                        </div>
+                     `;
+                }
             },
             'calculator': {
                 title: 'Calculator',
@@ -1284,13 +1699,21 @@
                      setTimeout(() => {
                         window.sendMsg = () => {
                             const inp = document.getElementById('msg-input');
-                            if(inp.value.trim()) {
+                            const text = inp.value.trim();
+                            if(text) {
                                 const area = document.getElementById('msg-area');
-                                area.innerHTML += `<div style="background:var(--accent-color); padding:10px; margin:5px 0 5px auto; max-width:80%; word-break:break-word;">${inp.value}</div>`;
+                                const bubble = document.createElement('div');
+                                bubble.style.cssText = "background:var(--accent-color); padding:10px; margin:5px 0 5px auto; max-width:80%; word-break:break-word;";
+                                bubble.textContent = text;
+                                area.appendChild(bubble);
+
                                 inp.value = '';
                                 area.scrollTop = area.scrollHeight;
                                 setTimeout(() => {
-                                    area.innerHTML += `<div style="background:#333; padding:10px; margin:5px auto 5px 0; max-width:80%;">OK, cool!</div>`;
+                                    const reply = document.createElement('div');
+                                    reply.style.cssText = "background:#333; padding:10px; margin:5px auto 5px 0; max-width:80%;";
+                                    reply.textContent = "OK, cool!";
+                                    area.appendChild(reply);
                                     area.scrollTop = area.scrollHeight;
                                 }, 1000);
                             }
@@ -1391,14 +1814,90 @@
                         </div>
                     </div>
                  `
+            },
+            'office': {
+                title: 'Office',
+                render: () => {
+                     return `
+                        <div style="padding:10px;">
+                            <div style="margin-bottom:20px; font-size:40px; font-weight:100;">places</div>
+                            <div style="margin-bottom:10px; padding:15px; background:#222; display:flex; align-items:center;" onclick="showToast('Office', 'Opened OneDrive')">
+                                <div style="font-size:24px; margin-right:15px;">☁️</div> OneDrive
+                            </div>
+                            <div style="margin-bottom:30px; padding:15px; background:#222; display:flex; align-items:center;" onclick="showToast('Office', 'Browsing Phone')">
+                                <div style="font-size:24px; margin-right:15px;">📱</div> Phone
+                            </div>
+
+                            <div style="margin-bottom:20px; font-size:40px; font-weight:100;">recent</div>
+                            <div style="padding:15px; border-bottom:1px solid #333;" onclick="showToast('Word', 'Opening Document...')">
+                                <div style="color:#2b579a; font-weight:bold;">W</div> Meeting Notes.docx
+                            </div>
+                            <div style="padding:15px; border-bottom:1px solid #333;" onclick="showToast('Excel', 'Opening Spreadsheet...')">
+                                <div style="color:#217346; font-weight:bold;">E</div> Budget.xlsx
+                            </div>
+                            <div style="padding:15px; border-bottom:1px solid #333;" onclick="showToast('PowerPoint', 'Opening Presentation...')">
+                                <div style="color:#d24726; font-weight:bold;">P</div> Pitch Deck.pptx
+                            </div>
+
+                            <div style="position:absolute; bottom:0; left:0; width:100%; display:flex; justify-content:center; padding:10px; background:#222;">
+                                <div style="font-size:24px; margin:0 20px;">+</div>
+                                <div style="font-size:24px; margin:0 20px;">🔍</div>
+                            </div>
+                        </div>
+                     `;
+                }
+            },
+            'outlook': {
+                title: 'Outlook',
+                render: () => {
+                     const emails = [
+                         {from:'Microsoft', subject:'Welcome to your new phone', body:'Get started with these tips...', time:'10:00'},
+                         {from:'Boss', subject:'Project Update', body:'Can we meet tomorrow?', time:'09:30'},
+                         {from:'Newsletter', subject:'Weekly Digest', body:'Here are the top stories...', time:'Yesterday'}
+                     ];
+                     return `
+                        <div style="height:100%; display:flex; flex-direction:column;">
+                            <div style="flex:1; overflow-y:auto;">
+                                ${emails.map(e => `
+                                    <div style="padding:15px; border-bottom:1px solid #333;">
+                                        <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                                            <span style="font-weight:bold;">${e.from}</span>
+                                            <span style="font-size:12px; color:#aaa;">${e.time}</span>
+                                        </div>
+                                        <div style="color:var(--accent-color); margin-bottom:5px;">${e.subject}</div>
+                                        <div style="color:#aaa; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${e.body}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div style="background:#222; padding:15px; display:flex; justify-content:space-around;">
+                                <div onclick="showToast('Outlook','Syncing...')">🔄</div>
+                                <div onclick="showToast('Outlook','New Email')">+</div>
+                                <div onclick="showToast('Outlook','Search')">🔍</div>
+                                <div>...</div>
+                            </div>
+                        </div>
+                     `;
+                }
             }
         };
 
         window.openApp = function(appName) {
             const app = apps[appName];
+
+            // Network Check for Internet Apps
+            if(airplaneMode && (appName === 'ie' || appName === 'store' || appName === 'weather')) {
+                showToast('No Internet', 'Turn off Airplane Mode.');
+                return;
+            }
+
             if (app) {
                 appTitle.textContent = app.title;
                 appBody.innerHTML = app.render();
+
+                if(appName === 'settings') {
+                    setTimeout(updatePinBtn, 0);
+                }
+
                 historyStack.push(currentView);
                 navigateTo('app-container');
             }
@@ -1511,7 +2010,13 @@
             { id: 'messaging', name: 'Messaging', icon: '💬', color: '#2d89ef' },
             { id: 'store', name: 'Store', icon: '🛍️', color: '#2d89ef' },
             { id: 'camera', name: 'Camera', icon: '📷', color: '#d80073' },
-            { id: 'music', name: 'Music', icon: '🎵', color: '#00a400' }
+            { id: 'music', name: 'Music', icon: '🎵', color: '#00a400' },
+            { id: 'office', name: 'Office', icon: '📄', color: '#d24726' },
+            { id: 'outlook', name: 'Outlook', icon: '✉️', color: '#0078d7' },
+            { id: 'cortana', name: 'Cortana', icon: '🔵', color: '#0078d7' },
+            { id: 'files', name: 'Files', icon: '📁', color: '#e51400' },
+            { id: 'maps', name: 'Maps', icon: '🗺️', color: '#7f309d' },
+            { id: 'games', name: 'Games', icon: '🎮', color: '#00a400' }
         ];
 
         function renderAppList() {
@@ -1710,7 +2215,7 @@
         // Set Accent
         window.setAccent = function(color) {
             document.documentElement.style.setProperty('--accent-color', color);
-            // Also update app list color cache if we were really persisting this
+            saveSetting('accent', color);
         };
 
         window.setTheme = function(mode) {
@@ -1721,12 +2226,37 @@
                  document.documentElement.style.setProperty('--bg-color', '#000000');
                  document.documentElement.style.setProperty('--text-color', '#ffffff');
              }
+             saveSetting('theme', mode);
         };
 
         window.setLockScreen = function(url) {
             document.getElementById('lock-screen').style.backgroundImage = `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)), url('${url}')`;
+            saveSetting('lockImg', url);
             showToast('Settings', 'Lock screen updated');
         };
+
+        window.setStartBackground = function(url) {
+            const start = document.getElementById('start-screen');
+            start.style.backgroundImage = `url('${url}')`;
+
+            // Make tiles transparent
+            document.querySelectorAll('.tile').forEach(t => {
+                if(!t.classList.contains('tile-people') && !t.classList.contains('tile-photos') && t.id !== 'btn-to-list') {
+                    t.classList.add('transparent');
+                }
+            });
+            saveSetting('startImg', url);
+            showToast('Settings', 'Background updated');
+        };
+
+        // Init Saved Settings
+        if(savedSettings.accent) setAccent(savedSettings.accent);
+        if(savedSettings.theme) setTheme(savedSettings.theme);
+        if(savedSettings.lockImg) document.getElementById('lock-screen').style.backgroundImage = `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)), url('${savedSettings.lockImg}')`;
+        if(savedSettings.startImg) setStartBackground(savedSettings.startImg);
+
+        // Ensure proper init state
+        navigateTo('lock-screen');
 
         // Live Tile: Photos
         let photoIndex = 0;
