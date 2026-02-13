@@ -265,6 +265,29 @@
             font-size: 32px;
         }
 
+        /* Edit Mode */
+        .tile.shake {
+            animation: shake 0.3s infinite ease-in-out alternate;
+            z-index: 100;
+        }
+        @keyframes shake {
+            from { transform: rotate(1deg); }
+            to { transform: rotate(-1deg); }
+        }
+        .edit-overlay {
+            position: absolute;
+            top: 0; right: 0;
+            width: 30px; height: 30px;
+            background: white;
+            color: black;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            border-radius: 0 0 0 10px;
+            z-index: 10;
+        }
+        .tile.shake .edit-overlay { display: flex; }
+
         /* App List */
         #app-list {
             z-index: 60;
@@ -290,7 +313,51 @@
             font-weight: 600;
             margin-top: 20px;
             margin-bottom: 10px;
+            background: black; /* ensure cover */
         }
+
+        #jump-list {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #222;
+            z-index: 70;
+            display: none;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 20px;
+            align-content: center;
+        }
+        .jump-char {
+            height: 60px;
+            background: black;
+            border: 2px solid #444;
+            color: #666;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+        }
+        .jump-char.active {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        #context-menu {
+            position: absolute;
+            background: #eee;
+            color: black;
+            width: 200px;
+            z-index: 300;
+            display: none;
+            flex-direction: column;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            transform-origin: top left;
+            animation: openMenu 0.2s ease-out;
+        }
+        @keyframes openMenu { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+        .ctx-item { padding: 15px; font-size: 16px; border-bottom: 1px solid #ccc; }
+        .ctx-item:active { background: #ddd; }
 
         .app-item {
             display: flex;
@@ -328,8 +395,215 @@
             align-items: center;
             padding-right: 10px;
             font-size: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        #action-center {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.95);
+            z-index: 190;
+            transform: translateY(-100%);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            padding: 40px 20px;
+            color: white;
+            display: flex;
+            flex-direction: column;
+        }
+        #action-center.open {
+            transform: translateY(0);
+        }
+
+        #multitask-view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            z-index: 180;
+            display: none; /* Flex when active */
+            align-items: center;
+            overflow-x: auto;
+            padding: 0 40px;
+        }
+        .task-card {
+            width: 220px;
+            height: 380px;
+            background-color: #222;
+            margin-right: 20px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            transform: scale(0.9);
+            transition: transform 0.2s;
+        }
+        .task-card.active {
+            transform: scale(1);
+            border: 2px solid var(--accent-color);
+        }
+        .task-header {
+            padding: 10px;
+            display: flex;
+            align-items: center;
+        }
+        .task-icon { width: 30px; height: 30px; margin-right: 10px; background: var(--accent-color); display:flex; justify-content:center; align-items:center; }
+        .task-title { font-size: 18px; color: white; }
+        .task-preview { flex: 1; background: #333; display: flex; align-items: center; justify-content: center; color: #777; font-size: 40px; }
+        .task-close {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 30px;
+            height: 30px;
+            background: white;
+            color: black;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #virtual-keyboard {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 240px;
+            background-color: #1a1a1a;
+            z-index: 220;
+            transform: translateY(100%);
+            transition: transform 0.2s ease-out;
+            padding: 5px;
+            display: grid;
+            grid-template-rows: repeat(4, 1fr);
+        }
+        #virtual-keyboard.visible {
+            transform: translateY(0);
+        }
+        .kb-row { display: flex; justify-content: center; width: 100%; margin-bottom: 5px; }
+        .kb-key {
+            background: #333;
+            color: white;
+            margin: 2px;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 2px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .kb-key:active { background: white; color: black; }
+        .kb-key-wide { flex: 1.5; }
+        .kb-key-space { flex: 4; }
+        .quick-toggles {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .toggle-btn {
+            background-color: #333;
+            height: 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        .toggle-btn.active {
+            background-color: var(--accent-color);
+            border-color: white;
+        }
+        .toggle-label {
+            font-size: 10px;
+            margin-top: 5px;
+            text-transform: uppercase;
+        }
+        .notification-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .notification-item {
+            background-color: #222;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--accent-color);
+        }
+        .notif-header { font-weight: bold; font-size: 14px; margin-bottom: 4px; }
+        .notif-body { font-size: 12px; color: #ccc; }
+
+        #volume-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 120px;
+            background-color: #1f1f1f;
+            z-index: 210;
+            transform: translateY(-100%);
+            transition: transform 0.2s ease-out;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        #volume-overlay.visible {
+            transform: translateY(0);
+        }
+        .volume-header {
+            display: flex;
+            justify-content: space-between;
+            color: var(--accent-color);
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .volume-slider-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .volume-num { font-size: 32px; font-weight: 300; width: 50px; }
+        .volume-bar { flex: 1; height: 4px; background: #444; position: relative; margin: 0 10px; }
+        .volume-fill { height: 100%; background: var(--accent-color); width: 50%; }
+
+        #toast-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 205;
+            padding: 10px;
             pointer-events: none;
         }
+        .toast {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            transform: translateY(-100%);
+            opacity: 0;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .toast-title { font-weight: bold; font-size: 14px; }
+        .toast-msg { font-size: 12px; margin-top: 4px; }
         #status-bar span {
             margin-left: 8px;
         }
@@ -417,7 +691,55 @@
             <div id="button-power" class="side-button"></div>
             <div id="button-camera" class="side-button"></div>
             <div id="screen-container">
-                <div id="status-bar">
+                <div id="toast-container"></div>
+
+                <div id="virtual-keyboard">
+                    <div class="kb-row">
+                        <div class="kb-key" onclick="kbType('q')">q</div><div class="kb-key" onclick="kbType('w')">w</div><div class="kb-key" onclick="kbType('e')">e</div><div class="kb-key" onclick="kbType('r')">r</div><div class="kb-key" onclick="kbType('t')">t</div><div class="kb-key" onclick="kbType('y')">y</div><div class="kb-key" onclick="kbType('u')">u</div><div class="kb-key" onclick="kbType('i')">i</div><div class="kb-key" onclick="kbType('o')">o</div><div class="kb-key" onclick="kbType('p')">p</div>
+                    </div>
+                    <div class="kb-row">
+                        <div class="kb-key" onclick="kbType('a')">a</div><div class="kb-key" onclick="kbType('s')">s</div><div class="kb-key" onclick="kbType('d')">d</div><div class="kb-key" onclick="kbType('f')">f</div><div class="kb-key" onclick="kbType('g')">g</div><div class="kb-key" onclick="kbType('h')">h</div><div class="kb-key" onclick="kbType('j')">j</div><div class="kb-key" onclick="kbType('k')">k</div><div class="kb-key" onclick="kbType('l')">l</div>
+                    </div>
+                    <div class="kb-row">
+                        <div class="kb-key kb-key-wide" onclick="kbType('shift')">↑</div><div class="kb-key" onclick="kbType('z')">z</div><div class="kb-key" onclick="kbType('x')">x</div><div class="kb-key" onclick="kbType('c')">c</div><div class="kb-key" onclick="kbType('v')">v</div><div class="kb-key" onclick="kbType('b')">b</div><div class="kb-key" onclick="kbType('n')">n</div><div class="kb-key" onclick="kbType('m')">m</div><div class="kb-key kb-key-wide" onclick="kbType('backspace')">←</div>
+                    </div>
+                    <div class="kb-row">
+                        <div class="kb-key kb-key-wide" onclick="kbType('123')">&123</div><div class="kb-key kb-key-space" onclick="kbType(' ')"></div><div class="kb-key kb-key-wide" onclick="kbType('.')">.</div><div class="kb-key kb-key-wide" onclick="hideKeyboard()">↵</div>
+                    </div>
+                </div>
+
+                <div id="multitask-view">
+                    <!-- Cards injected via JS -->
+                </div>
+
+                <div id="volume-overlay">
+                    <div class="volume-header">
+                        <span>Ringer + Notifications</span>
+                        <span>Vibrate on</span>
+                    </div>
+                    <div class="volume-slider-container">
+                        <span class="volume-num" id="volume-val">10</span>
+                        <div class="volume-bar"><div class="volume-fill" id="volume-fill-bar"></div></div>
+                    </div>
+                </div>
+
+                <div id="action-center">
+                    <div class="quick-toggles">
+                        <div class="toggle-btn active" id="toggle-wifi"><div style="font-size:24px;">📶</div><div class="toggle-label">Wi-Fi</div></div>
+                        <div class="toggle-btn" id="toggle-bt"><div style="font-size:24px;">ᛒ</div><div class="toggle-label">Bluetooth</div></div>
+                        <div class="toggle-btn" id="toggle-rotate"><div style="font-size:24px;">⟳</div><div class="toggle-label">Rotation</div></div>
+                        <div class="toggle-btn" id="toggle-plane"><div style="font-size:24px;">✈</div><div class="toggle-label">Airplane</div></div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <span style="font-size: 14px; text-transform: uppercase; font-weight: bold;">Notifications</span>
+                        <span style="font-size: 12px; color: var(--accent-color); cursor: pointer;" onclick="clearNotifications()">Clear all</span>
+                    </div>
+                    <div class="notification-list" id="notif-list">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+
+                <div id="status-bar" onclick="toggleActionCenter()">
                     <span id="status-signal">📶</span>
                     <span id="status-wifi">📶</span>
                     <span id="status-battery">🔋</span>
@@ -470,36 +792,10 @@
                 <div id="app-list" class="view">
                     <input type="text" id="app-search" placeholder="Search">
                     <div id="app-list-content">
-                        <div class="list-group-header">A</div>
-                         <div class="app-item" data-app="about">
-                            <div class="app-icon" style="background-color: #d80073;">ℹ️</div>
-                            <div class="app-name">About</div>
-                        </div>
-                        <div class="list-group-header">C</div>
-                         <div class="app-item" data-app="calendar">
-                            <div class="app-icon" style="background-color: var(--accent-color);">📅</div>
-                            <div class="app-name">Calendar</div>
-                        </div>
-                        <div class="list-group-header">I</div>
-                         <div class="app-item" data-app="ie">
-                            <div class="app-icon" style="background-color: #0078d7;">e</div>
-                            <div class="app-name">Internet Explorer</div>
-                        </div>
-                        <div class="list-group-header">P</div>
-                         <div class="app-item" data-app="people">
-                            <div class="app-icon" style="background-color: var(--accent-color);">👥</div>
-                            <div class="app-name">People</div>
-                        </div>
-                         <div class="app-item" data-app="photos">
-                            <div class="app-icon" style="background-color: var(--accent-color);">🖼️</div>
-                            <div class="app-name">Photos</div>
-                        </div>
-                        <div class="list-group-header">S</div>
-                        <div class="app-item" data-app="settings">
-                            <div class="app-icon" style="background-color: #666;">⚙️</div>
-                            <div class="app-name">Settings</div>
-                        </div>
+                        <!-- Populated dynamically now for better sorting -->
                     </div>
+                    <div id="jump-list"></div>
+                    <div id="context-menu"></div>
                 </div>
 
                 <div id="app-container" class="view">
@@ -529,6 +825,84 @@
         const appTitle = document.getElementById('app-title');
         const appBody = document.getElementById('app-body');
 
+        // --- System UI Logic ---
+        let isActionCenterOpen = false;
+        let volumeLevel = 10;
+        let volumeTimeout;
+
+        window.toggleActionCenter = function() {
+            if (isLocked) return;
+            isActionCenterOpen = !isActionCenterOpen;
+            const ac = document.getElementById('action-center');
+            if(isActionCenterOpen) ac.classList.add('open');
+            else ac.classList.remove('open');
+        }
+
+        function showVolume(change) {
+            volumeLevel = Math.max(0, Math.min(30, volumeLevel + change));
+            document.getElementById('volume-val').textContent = volumeLevel + '/30';
+            document.getElementById('volume-fill-bar').style.width = (volumeLevel/30*100) + '%';
+
+            const overlay = document.getElementById('volume-overlay');
+            overlay.classList.add('visible');
+
+            clearTimeout(volumeTimeout);
+            volumeTimeout = setTimeout(() => {
+                overlay.classList.remove('visible');
+            }, 2000);
+        }
+
+        document.getElementById('button-volume-up').addEventListener('click', () => showVolume(1));
+        document.getElementById('button-volume-down').addEventListener('click', () => showVolume(-1));
+
+        // Toast System
+        window.showToast = function(title, message, appColor) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.style.backgroundColor = appColor || 'var(--accent-color)';
+            toast.innerHTML = `<div class="toast-title">${title}</div><div class="toast-msg">${message}</div>`;
+
+            container.appendChild(toast);
+
+            // Trigger reflow
+            void toast.offsetWidth;
+            toast.classList.add('show');
+
+            // Add to Notification Center
+            addNotification(title, message, appColor);
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+
+            toast.addEventListener('click', () => {
+                toast.classList.remove('show');
+                // Could navigate to app here
+            });
+        };
+
+        function addNotification(title, message, color) {
+            const list = document.getElementById('notif-list');
+            const item = document.createElement('div');
+            item.className = 'notification-item';
+            if(color) item.style.borderLeftColor = color;
+            item.innerHTML = `<div class="notif-header">${title}</div><div class="notif-body">${message}</div>`;
+            list.prepend(item);
+        }
+
+        window.clearNotifications = function() {
+            document.getElementById('notif-list').innerHTML = '';
+        }
+
+        // Toggle logic
+        document.querySelectorAll('.toggle-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                this.classList.toggle('active');
+            });
+        });
+
         // --- Clock & System ---
         function updateClock() {
             const now = new Date();
@@ -552,6 +926,7 @@
 
         // --- Navigation Logic ---
         function navigateTo(viewId) {
+            hideKeyboard();
             // Update classes for transitions
             if (viewId === 'lock-screen') {
                 views.lock.classList.remove('unlocked');
@@ -579,6 +954,10 @@
         // Lock Screen Unlock
         views.lock.addEventListener('click', () => {
             navigateTo('start-screen');
+            // Mock toast
+            setTimeout(() => {
+                showToast('Welcome', 'Simulated Windows Phone 8.1');
+            }, 1000);
         });
 
         // Start -> App List (Button)
@@ -591,20 +970,105 @@
         // Navbar Controls
         document.getElementById('nav-start').addEventListener('click', () => {
             if (!isLocked) {
+                if(document.getElementById('multitask-view').style.display === 'flex') {
+                    closeMultitask();
+                }
                 historyStack = [];
                 navigateTo('start-screen');
             }
         });
 
-        document.getElementById('nav-back').addEventListener('click', () => {
-            if (isLocked) return;
+        let backPressTimer;
+        const navBack = document.getElementById('nav-back');
+        navBack.addEventListener('mousedown', () => {
+             backPressTimer = setTimeout(() => {
+                 openMultitask();
+             }, 800);
+        });
+        navBack.addEventListener('mouseup', () => clearTimeout(backPressTimer));
+        navBack.addEventListener('mouseleave', () => clearTimeout(backPressTimer));
 
+        navBack.addEventListener('click', () => {
+            if (isLocked) return;
+            if(document.getElementById('multitask-view').style.display === 'flex') {
+                closeMultitask();
+                return;
+            }
             if (currentView === 'app-container') {
                 views.app.classList.remove('open');
                 const prev = historyStack.pop();
                 navigateTo(prev || 'start-screen');
             } else if (currentView === 'app-list') {
                 navigateTo('start-screen');
+            }
+        });
+
+        // Multitasking
+        function openMultitask() {
+             if(isLocked) return;
+             const mt = document.getElementById('multitask-view');
+             mt.style.display = 'flex';
+             mt.innerHTML = '';
+
+             // In a real OS this would be live snapshots. Here we simulate.
+             const recent = ['Settings', 'Internet Explorer', 'Calendar', 'Photos', 'People'];
+             recent.forEach(app => {
+                 const card = document.createElement('div');
+                 card.className = 'task-card';
+                 card.innerHTML = `
+                    <div class="task-close" onclick="this.parentElement.remove()">X</div>
+                    <div class="task-preview">${app[0]}</div>
+                    <div class="task-header">
+                        <div class="task-icon">${app[0]}</div>
+                        <div class="task-title">${app}</div>
+                    </div>
+                 `;
+                 card.onclick = (e) => {
+                     if(!e.target.classList.contains('task-close')) {
+                        closeMultitask();
+                        // simplistic navigation
+                        if(apps[app.toLowerCase().replace(' ', '')]) {
+                             openApp(app.toLowerCase().replace(' ', ''));
+                        } else if (app === 'Internet Explorer') openApp('ie');
+                     }
+                 };
+                 mt.appendChild(card);
+             });
+        }
+        function closeMultitask() {
+            document.getElementById('multitask-view').style.display = 'none';
+        }
+
+        // Keyboard Logic
+        let activeInput = null;
+        window.showKeyboard = function(input) {
+            activeInput = input;
+            document.getElementById('virtual-keyboard').classList.add('visible');
+        }
+        window.hideKeyboard = function() {
+            document.getElementById('virtual-keyboard').classList.remove('visible');
+            activeInput = null;
+        }
+        window.kbType = function(key) {
+            if(!activeInput) return;
+            if(key === 'backspace') {
+                activeInput.value = activeInput.value.slice(0, -1);
+            } else if (key === 'shift' || key === '123') {
+                // simple dummy logic
+            } else {
+                activeInput.value += key;
+            }
+             // Trigger events if needed
+             const event = new Event('input', { bubbles: true });
+             activeInput.dispatchEvent(event);
+             const keyUp = new KeyboardEvent('keyup', { bubbles: true });
+             activeInput.dispatchEvent(keyUp);
+        }
+
+        // Attach global listener for inputs
+        document.addEventListener('focusin', (e) => {
+            if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+                showKeyboard(e.target);
             }
         });
 
@@ -629,11 +1093,25 @@
                 title: 'Settings',
                 render: () => `
                     <h3 style="font-weight:300; margin-bottom:10px;">theme</h3>
+
+                    <p style="margin-bottom:10px; opacity:0.8;">Background</p>
+                    <div style="margin-bottom:20px;">
+                         <button style="padding:10px; border:2px solid white; background:transparent; color:white; margin-right:10px;" onclick="setTheme('dark')">Dark</button>
+                         <button style="padding:10px; border:2px solid white; background:white; color:black;" onclick="setTheme('light')">Light</button>
+                    </div>
+
                     <p style="margin-bottom:10px; opacity:0.8;">Accent Color</p>
                     <div>
                         ${['#1ba1e2', '#a4c400', '#60a917', '#008a00', '#d80073', '#f09609', '#e51400', '#333333'].map(c =>
                             `<div class="color-option" style="background-color: ${c};" onclick="setAccent('${c}')"></div>`
                         ).join('')}
+                    </div>
+
+                    <h3 style="font-weight:300; margin-top:20px; margin-bottom:10px;">lock screen</h3>
+                    <div style="display:flex; gap:10px; overflow-x:auto;">
+                         ${['https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=200','https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=200'].map(u =>
+                            `<img src="${u}" style="width:60px; height:100px; object-fit:cover; border:2px solid #555;" onclick="setLockScreen('${u}')">`
+                         ).join('')}
                     </div>
                 `
             },
@@ -692,6 +1170,227 @@
                         </div>
                     </div>
                 `
+            },
+            'calculator': {
+                title: 'Calculator',
+                render: () => {
+                    setTimeout(() => {
+                        let display = document.getElementById('calc-display');
+                        window.calcInput = (val) => {
+                            if(val === 'C') display.innerText = '0';
+                            else if(val === '=') {
+                                try { display.innerText = eval(display.innerText); } catch { display.innerText = 'Error'; }
+                            } else {
+                                if(display.innerText === '0' || display.innerText === 'Error') display.innerText = val;
+                                else display.innerText += val;
+                            }
+                        };
+                    }, 0);
+                    return `
+                        <div style="display:flex; flex-direction:column; height:100%;">
+                            <div id="calc-display" style="flex:1; display:flex; align-items:flex-end; justify-content:flex-end; font-size:48px; padding:20px;">0</div>
+                            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:2px; height:60%;">
+                                ${['C','(',')','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','','='].map(k =>
+                                    `<div style="background:#333; display:flex; justify-content:center; align-items:center; font-size:24px; cursor:pointer;" onclick="calcInput('${k}')">${k}</div>`
+                                ).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            'alarms': {
+                title: 'Alarms',
+                render: () => `
+                    <div style="padding: 10px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #444; padding-bottom:10px;">
+                            <span style="font-size:32px;">On</span>
+                            <div style="text-align:right;">
+                                <div style="font-size:32px;">07:00</div>
+                                <div style="color:#aaa;">Work</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #444; padding-bottom:10px; opacity: 0.5;">
+                            <span style="font-size:32px;">Off</span>
+                            <div style="text-align:right;">
+                                <div style="font-size:32px;">09:00</div>
+                                <div style="color:#aaa;">Weekends</div>
+                            </div>
+                        </div>
+                        <div style="text-align:center; padding:20px; border:2px dashed #444; margin-top:20px;">
+                            + New Alarm (Dummy)
+                        </div>
+                    </div>
+                `
+            },
+            'weather': {
+                title: 'Weather',
+                render: () => `
+                    <div style="text-align:center; padding-top:40px;">
+                        <div style="font-size:24px; text-transform:uppercase;">London</div>
+                        <div style="font-size:96px; font-weight:100;">18°</div>
+                        <div style="font-size:24px;">Mostly Cloudy</div>
+                        <div style="margin-top:40px; display:flex; justify-content:space-around;">
+                            <div>
+                                <div>Mon</div>
+                                <div>🌧️ 15°</div>
+                            </div>
+                             <div>
+                                <div>Tue</div>
+                                <div>☁️ 17°</div>
+                            </div>
+                             <div>
+                                <div>Wed</div>
+                                <div>☀️ 22°</div>
+                            </div>
+                        </div>
+                    </div>
+                `
+            },
+            'phone': {
+                title: 'Phone',
+                render: () => {
+                     setTimeout(() => {
+                        let numDisplay = document.getElementById('phone-num');
+                        window.phoneInput = (val) => {
+                            if(numDisplay.innerText.length < 12) numDisplay.innerText += val;
+                        };
+                        window.phoneCall = () => {
+                            if(numDisplay.innerText.length > 0) {
+                                numDisplay.style.color = 'var(--accent-color)';
+                                numDisplay.innerText = 'Calling...';
+                                setTimeout(() => numDisplay.innerText = '', 2000);
+                                setTimeout(() => numDisplay.style.color = 'white', 2500);
+                            }
+                        };
+                    }, 0);
+                    return `
+                        <div style="display:flex; flex-direction:column; height:100%; justify-content:flex-end; padding-bottom:40px;">
+                            <div id="phone-num" style="font-size:40px; text-align:center; margin-bottom:20px; min-height:50px;"></div>
+                            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; padding:0 30px;">
+                                ${['1','2','3','4','5','6','7','8','9','*','0','#'].map(k =>
+                                    `<div style="border:2px solid #333; height:60px; display:flex; justify-content:center; align-items:center; font-size:24px; cursor:pointer;" onclick="phoneInput('${k}')">${k}</div>`
+                                ).join('')}
+                            </div>
+                             <div style="display:flex; justify-content:center; margin-top:20px;">
+                                <div style="width:200px; height:60px; background:var(--accent-color); display:flex; justify-content:center; align-items:center; font-size:20px; cursor:pointer; border:2px solid white;" onclick="phoneCall()">CALL</div>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            'messaging': {
+                title: 'Messaging',
+                render: () => {
+                     setTimeout(() => {
+                        window.sendMsg = () => {
+                            const inp = document.getElementById('msg-input');
+                            if(inp.value.trim()) {
+                                const area = document.getElementById('msg-area');
+                                area.innerHTML += `<div style="background:var(--accent-color); padding:10px; margin:5px 0 5px auto; max-width:80%; word-break:break-word;">${inp.value}</div>`;
+                                inp.value = '';
+                                area.scrollTop = area.scrollHeight;
+                                setTimeout(() => {
+                                    area.innerHTML += `<div style="background:#333; padding:10px; margin:5px auto 5px 0; max-width:80%;">OK, cool!</div>`;
+                                    area.scrollTop = area.scrollHeight;
+                                }, 1000);
+                            }
+                        }
+                    }, 0);
+                    return `
+                        <div style="display:flex; flex-direction:column; height:100%;">
+                            <div id="msg-area" style="flex:1; overflow-y:auto; padding:10px; display:flex; flex-direction:column;">
+                                <div style="background:#333; padding:10px; margin:5px auto 5px 0; max-width:80%;">Hey there!</div>
+                            </div>
+                            <div style="display:flex; padding:10px; background:#111;">
+                                <input id="msg-input" type="text" style="flex:1; padding:10px; border:none;" placeholder="Type a message...">
+                                <button style="padding:10px; background:var(--accent-color); border:none; color:white; margin-left:10px; cursor:pointer;" onclick="sendMsg()">Send</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            'store': {
+                title: 'Store',
+                render: () => {
+                    const fakeApps = [
+                        {id: 'flappy', name: 'Flappy Bird', color: '#ffcc00', icon: '🐦'},
+                        {id: 'spotify', name: 'Spotify', color: '#1db954', icon: '🎵'},
+                        {id: 'whatsapp', name: 'WhatsApp', color: '#25d366', icon: '📞'}
+                    ];
+                    setTimeout(() => {
+                        window.installApp = (id, name, color, icon) => {
+                            if(appList.find(a => a.id === id)) {
+                                showToast('Error', 'App already installed');
+                                return;
+                            }
+                            showToast('Downloading...', name);
+                            setTimeout(() => {
+                                appList.push({id, name, icon, color});
+                                renderAppList();
+                                showToast('Installed', name + ' is ready');
+                                // Dummy render function for new apps
+                                apps[id] = {
+                                    title: name,
+                                    render: () => `<div style="display:flex; justify-content:center; align-items:center; height:100%; font-size:24px;">This is a dummy app for ${name}.</div>`
+                                };
+                            }, 2000);
+                        }
+                    }, 0);
+
+                    return `
+                        <div style="padding:10px;">
+                            <h3>Top Free Apps</h3>
+                            ${fakeApps.map(a => `
+                                <div style="display:flex; align-items:center; margin-bottom:15px; background:#222; padding:10px;">
+                                    <div style="width:50px; height:50px; background:${a.color}; display:flex; justify-content:center; align-items:center; font-size:24px; margin-right:15px;">${a.icon}</div>
+                                    <div style="flex:1;">
+                                        <div style="font-size:18px;">${a.name}</div>
+                                        <div style="font-size:12px; color:#aaa;">Free</div>
+                                    </div>
+                                    <button style="padding:5px 15px; background:transparent; border:2px solid white; color:white; cursor:pointer;" onclick="installApp('${a.id}','${a.name}','${a.color}','${a.icon}')">Get</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+            },
+            'camera': {
+                title: 'Camera',
+                render: () => {
+                     // Try to access camera, else simulate
+                     setTimeout(() => {
+                        const vid = document.getElementById('cam-feed');
+                        if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                            navigator.mediaDevices.getUserMedia({ video: true })
+                                .then(stream => vid.srcObject = stream)
+                                .catch(() => vid.style.background = '#333');
+                        }
+                     }, 100);
+                     return `
+                        <div style="height:100%; position:relative; background:#000;">
+                            <video id="cam-feed" autoplay playsinline style="width:100%; height:100%; object-fit:cover;"></video>
+                            <div style="position:absolute; bottom:20px; width:100%; display:flex; justify-content:center;">
+                                <div style="width:60px; height:60px; background:white; border-radius:50%; opacity:0.8; cursor:pointer;" onclick="showToast('Captured','Saved to Photos')"></div>
+                            </div>
+                        </div>
+                     `;
+                }
+            },
+            'music': {
+                 title: 'Music',
+                 render: () => `
+                    <div style="display:flex; flex-direction:column; height:100%; padding:20px; text-align:center;">
+                        <div style="width:200px; height:200px; background:#444; margin:20px auto; display:flex; justify-content:center; align-items:center; font-size:64px;">🎵</div>
+                        <h2 style="font-weight:300;">Song Title</h2>
+                        <h4 style="color:#aaa; font-weight:300;">Artist Name</h4>
+                        <div style="flex:1;"></div>
+                        <div style="display:flex; justify-content:space-around; align-items:center; margin-bottom:40px;">
+                            <div style="font-size:32px;">⏮</div>
+                            <div style="font-size:48px;">▶</div>
+                            <div style="font-size:32px;">⏭</div>
+                        </div>
+                    </div>
+                 `
             }
         };
 
@@ -706,36 +1405,277 @@
         };
 
         // --- Interactions & Animations ---
-        // Tile Tilt & Click
+        // Tile Logic (Tilt, Click, Edit)
+        let isEditMode = false;
+        let pressTimer;
+
+        // Add edit overlays to existing tiles
+        document.querySelectorAll('.tile').forEach(tile => {
+            if(tile.id === 'btn-to-list') return;
+            const overlay = document.createElement('div');
+            overlay.className = 'edit-overlay';
+            overlay.innerHTML = '✕'; // Unpin
+            overlay.onclick = (e) => {
+                e.stopPropagation();
+                tile.remove();
+                exitEditMode();
+            };
+            tile.appendChild(overlay);
+
+            // Resize handle (bottom right) could be added similarly
+        });
+
+        function exitEditMode() {
+            isEditMode = false;
+            document.querySelectorAll('.tile').forEach(t => {
+                t.classList.remove('shake');
+                t.style.transform = '';
+            });
+        }
+
+        document.getElementById('start-screen').addEventListener('click', (e) => {
+             if(isEditMode && !e.target.closest('.tile')) {
+                 exitEditMode();
+             }
+        });
+
         document.querySelectorAll('[data-app]').forEach(el => {
+            // Long Press
             el.addEventListener('mousedown', function(e) {
+                 if(isEditMode) return;
                  const rect = this.getBoundingClientRect();
                  const centerX = rect.width / 2;
                  const centerY = rect.height / 2;
                  const mouseX = e.clientX - rect.left;
                  const mouseY = e.clientY - rect.top;
 
-                 // Calculate tilt
+                 // Tilt
                  const rotateX = ((mouseY - centerY) / centerY) * 15;
                  const rotateY = -((mouseX - centerX) / centerX) * 15;
-
                  this.style.transition = 'transform 0.1s ease-out';
                  this.style.transform = `perspective(500px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(0.95)`;
+
+                 pressTimer = setTimeout(() => {
+                     isEditMode = true;
+                     this.classList.add('shake');
+                     document.querySelectorAll('.tile').forEach(t => {
+                         if(t.id !== 'btn-to-list') t.classList.add('shake');
+                     });
+                     // Reset transform from tilt
+                     this.style.transform = '';
+                 }, 800);
             });
 
             const resetTile = function() {
-                 this.style.transition = 'transform 0.3s ease-out';
-                 this.style.transform = "perspective(500px) rotateX(0) rotateY(0) scale(1)";
+                 clearTimeout(pressTimer);
+                 if(!isEditMode) {
+                    this.style.transition = 'transform 0.3s ease-out';
+                    this.style.transform = "perspective(500px) rotateX(0) rotateY(0) scale(1)";
+                 }
             };
 
-            el.addEventListener('mouseup', function() {
-                 resetTile.call(this);
-                 // Open app
-                 const appName = this.getAttribute('data-app');
-                 setTimeout(() => openApp(appName), 100);
+            el.addEventListener('mouseup', function(e) {
+                 clearTimeout(pressTimer);
+                 if(!isEditMode) {
+                     resetTile.call(this);
+                     // Open app if not editing
+                     const appName = this.getAttribute('data-app');
+                     setTimeout(() => openApp(appName), 100);
+                 } else {
+                     // In edit mode, clicking tile could rotate size
+                     if(this.classList.contains('tile-small')) {
+                         this.classList.remove('tile-small'); this.classList.add('tile-wide');
+                     } else if (this.classList.contains('tile-wide')) {
+                         this.classList.remove('tile-wide'); this.classList.add('tile-large');
+                     } else if (this.classList.contains('tile-large')) {
+                         this.classList.remove('tile-large'); this.classList.add('tile-small');
+                     }
+                 }
             });
              el.addEventListener('mouseleave', resetTile);
         });
+
+        // --- App List Logic ---
+        // We need a centralised list of apps to render the list dynamically
+        const appList = [
+            { id: 'about', name: 'About', icon: 'ℹ️', color: '#d80073' },
+            { id: 'calendar', name: 'Calendar', icon: '📅', color: 'var(--accent-color)' },
+            { id: 'ie', name: 'Internet Explorer', icon: 'e', color: '#0078d7' },
+            { id: 'people', name: 'People', icon: '👥', color: 'var(--accent-color)' },
+            { id: 'photos', name: 'Photos', icon: '🖼️', color: 'var(--accent-color)' },
+            { id: 'settings', name: 'Settings', icon: '⚙️', color: '#666' },
+            { id: 'calculator', name: 'Calculator', icon: '🔢', color: '#00a400' },
+            { id: 'alarms', name: 'Alarms', icon: '⏰', color: '#da532c' },
+            { id: 'weather', name: 'Weather', icon: '☁️', color: '#2d89ef' },
+            { id: 'phone', name: 'Phone', icon: '📞', color: '#2d89ef' },
+            { id: 'messaging', name: 'Messaging', icon: '💬', color: '#2d89ef' },
+            { id: 'store', name: 'Store', icon: '🛍️', color: '#2d89ef' },
+            { id: 'camera', name: 'Camera', icon: '📷', color: '#d80073' },
+            { id: 'music', name: 'Music', icon: '🎵', color: '#00a400' }
+        ];
+
+        function renderAppList() {
+            const container = document.getElementById('app-list-content');
+            container.innerHTML = '';
+
+            // Sort
+            appList.sort((a,b) => a.name.localeCompare(b.name));
+
+            let lastChar = '';
+            appList.forEach(app => {
+                const char = app.name[0].toUpperCase();
+                if(char !== lastChar) {
+                    const header = document.createElement('div');
+                    header.className = 'list-group-header';
+                    header.textContent = char;
+                    header.id = 'group-' + char;
+                    header.onclick = () => openJumpList();
+                    container.appendChild(header);
+                    lastChar = char;
+                }
+
+                const item = document.createElement('div');
+                item.className = 'app-item';
+                item.setAttribute('data-app', app.id);
+                item.innerHTML = `
+                    <div class="app-icon" style="background-color: ${app.color};">${app.icon}</div>
+                    <div class="app-name">${app.name}</div>
+                `;
+                item.onclick = () => openApp(app.id);
+                item.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    showContextMenu(e.clientX, e.clientY, app);
+                };
+                container.appendChild(item);
+            });
+        }
+        renderAppList();
+
+        // Jump List
+        function openJumpList() {
+            const jump = document.getElementById('jump-list');
+            jump.style.display = 'grid';
+            jump.innerHTML = '';
+
+            const alphabet = 'abcdefghijklmnopqrstuvwxyz#'.split('');
+            const existingChars = new Set(appList.map(a => a.name[0].toLowerCase()));
+
+            alphabet.forEach(char => {
+                const div = document.createElement('div');
+                div.className = 'jump-char';
+                if(existingChars.has(char)) {
+                    div.classList.add('active');
+                    div.onclick = () => {
+                        jump.style.display = 'none';
+                        const target = document.getElementById('group-' + char.toUpperCase());
+                        if(target) target.scrollIntoView();
+                    };
+                }
+                div.textContent = char;
+                jump.appendChild(div);
+            });
+        }
+
+        // Context Menu
+        function showContextMenu(x, y, app) {
+            const menu = document.getElementById('context-menu');
+            menu.style.display = 'flex';
+            menu.style.left = x + 'px';
+            menu.style.top = y + 'px';
+            menu.innerHTML = `
+                <div class="ctx-item" onclick="pinToStart('${app.id}', '${app.name}', '${app.color}', '${app.icon}')">Pin to Start</div>
+                <div class="ctx-item" onclick="document.getElementById('context-menu').style.display='none'">Cancel</div>
+            `;
+        }
+
+        window.pinToStart = function(id, name, color, icon) {
+             document.getElementById('context-menu').style.display = 'none';
+             const grid = document.querySelector('.tile-grid');
+             // Avoid dupes
+             if(document.querySelector(`.tile[data-app="${id}"]`)) return;
+
+             const tile = document.createElement('div');
+             tile.className = 'tile tile-small';
+             tile.setAttribute('data-app', id);
+             tile.style.backgroundColor = color;
+             tile.innerHTML = `
+                <div class="tile-icon">${icon}</div>
+                <span class="tile-label">${name}</span>
+             `;
+             // Insert before button
+             const btn = document.getElementById('btn-to-list');
+             grid.insertBefore(tile, btn);
+
+             // Re-bind events (lazy way: just re-run query selector logic logic if function was global,
+             // but our event binding code runs once. Need to bind new tile manually)
+             bindTileEvents(tile);
+
+             showToast('Pinned', `${name} pinned to Start`);
+        };
+
+        function bindTileEvents(el) {
+             // Re-implement the logic from before for single element
+            // Add edit overlay
+            const overlay = document.createElement('div');
+            overlay.className = 'edit-overlay';
+            overlay.innerHTML = '✕';
+            overlay.onclick = (e) => {
+                e.stopPropagation();
+                el.remove();
+                exitEditMode();
+            };
+            el.appendChild(overlay);
+
+             el.addEventListener('mousedown', function(e) {
+                 if(isEditMode) return;
+                 const rect = this.getBoundingClientRect();
+                 const centerX = rect.width / 2;
+                 const centerY = rect.height / 2;
+                 const mouseX = e.clientX - rect.left;
+                 const mouseY = e.clientY - rect.top;
+                 const rotateX = ((mouseY - centerY) / centerY) * 15;
+                 const rotateY = -((mouseX - centerX) / centerX) * 15;
+                 this.style.transition = 'transform 0.1s ease-out';
+                 this.style.transform = `perspective(500px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(0.95)`;
+
+                 // Reuse global pressTimer
+                 clearTimeout(pressTimer);
+                 pressTimer = setTimeout(() => {
+                     isEditMode = true;
+                     this.classList.add('shake');
+                     document.querySelectorAll('.tile').forEach(t => {
+                         if(t.id !== 'btn-to-list') t.classList.add('shake');
+                     });
+                     this.style.transform = '';
+                 }, 800);
+            });
+
+            const resetTile = function() {
+                 clearTimeout(pressTimer);
+                 if(!isEditMode) {
+                    this.style.transition = 'transform 0.3s ease-out';
+                    this.style.transform = "perspective(500px) rotateX(0) rotateY(0) scale(1)";
+                 }
+            };
+
+            el.addEventListener('mouseup', function(e) {
+                 clearTimeout(pressTimer);
+                 if(!isEditMode) {
+                     resetTile.call(this);
+                     const appName = this.getAttribute('data-app');
+                     setTimeout(() => openApp(appName), 100);
+                 } else {
+                     if(this.classList.contains('tile-small')) {
+                         this.classList.remove('tile-small'); this.classList.add('tile-wide');
+                     } else if (this.classList.contains('tile-wide')) {
+                         this.classList.remove('tile-wide'); this.classList.add('tile-large');
+                     } else if (this.classList.contains('tile-large')) {
+                         this.classList.remove('tile-large'); this.classList.add('tile-small');
+                     }
+                 }
+            });
+             el.addEventListener('mouseleave', resetTile);
+        }
 
         // Search Filter
         document.getElementById('app-search').addEventListener('keyup', (e) => {
@@ -743,15 +1683,12 @@
             const items = document.querySelectorAll('#app-list-content .app-item');
             const headers = document.querySelectorAll('#app-list-content .list-group-header');
 
-            // Reset headers display state only if we are filtering
-            // Actually, simpler to hide all headers first, then show relevant ones
             headers.forEach(h => h.style.display = 'none');
 
             items.forEach(item => {
                 const name = item.querySelector('.app-name').textContent.toLowerCase();
                 if (name.includes(term)) {
                     item.style.display = 'flex';
-                    // Show the header for this item
                     let prev = item.previousElementSibling;
                     while(prev && !prev.classList.contains('list-group-header')) {
                         prev = prev.previousElementSibling;
@@ -763,9 +1700,32 @@
             });
         });
 
+        // Hide context menu on click elsewhere
+        document.addEventListener('click', (e) => {
+             if(!e.target.closest('#context-menu')) {
+                 document.getElementById('context-menu').style.display = 'none';
+             }
+        });
+
         // Set Accent
         window.setAccent = function(color) {
             document.documentElement.style.setProperty('--accent-color', color);
+            // Also update app list color cache if we were really persisting this
+        };
+
+        window.setTheme = function(mode) {
+             if(mode === 'light') {
+                 document.documentElement.style.setProperty('--bg-color', '#ffffff');
+                 document.documentElement.style.setProperty('--text-color', '#000000');
+             } else {
+                 document.documentElement.style.setProperty('--bg-color', '#000000');
+                 document.documentElement.style.setProperty('--text-color', '#ffffff');
+             }
+        };
+
+        window.setLockScreen = function(url) {
+            document.getElementById('lock-screen').style.backgroundImage = `linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)), url('${url}')`;
+            showToast('Settings', 'Lock screen updated');
         };
 
         // Live Tile: Photos
