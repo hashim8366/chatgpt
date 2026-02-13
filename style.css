@@ -1,0 +1,715 @@
+        :root {
+            --accent-color: #1ba1e2;
+            --bg-color: #000000;
+            --text-color: #ffffff;
+            --screen-width: 320px;
+            --screen-height: 534px; /* Adjusting for nav bar space */
+            --tile-gap: 8px;
+            --tile-size-small: 70px; /* (320 - 20 - 3*8) / 4 = ~70 */
+            --tile-size-wide: 148px; /* 70*2 + 8 */
+            --tile-size-large: 148px;
+            --animation-speed: 0.4s;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #222;
+            font-family: 'Segoe UI', 'Open Sans', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* --- Chassis --- */
+        #device-container {
+            perspective: 1000px;
+        }
+
+        #chassis {
+            width: 360px;
+            height: 680px;
+            background-color: #111; /* Black bezel */
+            border-radius: 24px;
+            position: relative;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8), inset 0 0 20px rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 50px; /* Space for camera/notch */
+            padding-bottom: 20px;
+        }
+
+        #camera-notch {
+            position: absolute;
+            top: 20px;
+            width: 60px;
+            height: 6px;
+            background-color: #222;
+            border-radius: 3px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        #camera-lens {
+             position: absolute;
+             top: 20px;
+             right: 80px; /* Next to ear piece */
+             width: 8px;
+             height: 8px;
+             background-color: #050505;
+             border-radius: 50%;
+             box-shadow: inset 0 0 2px rgba(255,255,255,0.2);
+        }
+
+        .side-button {
+            position: absolute;
+            right: -4px;
+            background-color: #1a1a1a;
+            width: 6px;
+            border-radius: 0 4px 4px 0;
+            box-shadow: -1px 0 2px rgba(0,0,0,0.5);
+        }
+
+        #button-volume-up { top: 100px; height: 40px; }
+        #button-volume-down { top: 150px; height: 40px; }
+        #button-power { top: 220px; height: 30px; }
+        #button-camera { bottom: 80px; height: 25px; }
+
+        /* --- Screen --- */
+        #screen-container {
+            width: 320px;
+            height: 534px; /* 16:9 ish area */
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            position: relative;
+            overflow: hidden;
+            /* Sharp corners */
+            border-radius: 0;
+        }
+
+        /* --- Navigation Bar (Capacitive) --- */
+        #nav-bar {
+            width: 100%;
+            height: 60px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            color: #eee;
+            margin-top: auto;
+            padding-bottom: 10px;
+        }
+
+        .nav-icon {
+            font-size: 24px;
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .nav-icon:active {
+            opacity: 1;
+            text-shadow: 0 0 10px white;
+        }
+
+        /* Custom SVG-like icons with CSS */
+        #nav-back {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #eee;
+            border-width: 0 0 2px 2px; /* Bottom and Left */
+            transform: rotate(45deg);
+        }
+
+        #nav-start {
+             display: grid;
+             grid-template-columns: 1fr 1fr;
+             gap: 2px;
+             width: 20px;
+             height: 20px;
+             transform: skewX(-5deg); /* Slight skew for WP logo */
+        }
+        #nav-start span {
+            background-color: #eee;
+        }
+
+        #nav-search {
+            width: 18px;
+            height: 18px;
+            border: 2px solid #eee;
+            border-radius: 50%;
+            position: relative;
+        }
+        #nav-search::after {
+            content: '';
+            position: absolute;
+            width: 2px;
+            height: 8px;
+            background-color: #eee;
+            bottom: -6px;
+            right: -3px;
+            transform: rotate(-45deg);
+        }
+
+        /* --- Views & Layout --- */
+        .view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transition: transform var(--animation-speed) cubic-bezier(0.16, 1, 0.3, 1);
+            background-color: var(--bg-color);
+        }
+
+        /* Lock Screen */
+        #lock-screen {
+            z-index: 100;
+            background: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?ixlib=rb-1.2.1&auto=format&fit=crop&w=320&q=80');
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 30px;
+            transform: translateY(0);
+            pointer-events: auto; /* Default */
+        }
+        #lock-screen.unlocked {
+            transform: translateY(-100%);
+            pointer-events: none !important; /* Force Disable when hidden */
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            /* z-index: -1 !important; removed to fix interception */
+            visibility: hidden;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s 0.4s;
+        }
+        #pin-pad {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #222;
+            z-index: 300; /* Ensure above everything including lock screen (100) and status bar (200) */
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            transform: translateY(0);
+        }
+        #pin-pad.visible { display: flex !important; }
+        .pin-dots { display: flex; gap: 10px; margin-bottom: 30px; }
+        .pin-dot { width: 15px; height: 15px; border: 2px solid white; border-radius: 50%; }
+        .pin-dot.filled { background: white; }
+        .pin-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .pin-key {
+            width: 70px; height: 70px;
+            border: 2px solid #555;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .pin-key:active { background: white; color: black; }
+
+        #lock-time {
+            font-size: 64px;
+            font-weight: 300;
+            margin: 0;
+            line-height: 1;
+        }
+        #lock-date {
+            font-size: 24px;
+            margin-top: 10px;
+            font-weight: 400;
+        }
+
+        /* Start Screen */
+        #start-screen {
+            z-index: 50;
+            padding: 0 0 0 20px; /* Left gutter */
+            overflow-y: auto;
+            overflow-x: hidden;
+            /* Hide scrollbar */
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+            background-attachment: fixed;
+            background-position: center;
+            background-size: cover;
+        }
+        #start-screen::-webkit-scrollbar {
+            display: none;
+        }
+
+        #start-screen.slide-out {
+            transform: translateX(-80px); /* Parallax effect */
+            opacity: 0.5;
+        }
+
+        .tile-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); /* 4 columns for flexibility */
+            gap: var(--tile-gap);
+            padding-top: 40px;
+            padding-bottom: 60px;
+            padding-right: 20px;
+        }
+
+        .tile {
+            background-color: var(--accent-color);
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.1s linear;
+        }
+
+        .tile.transparent {
+            background-color: rgba(0,0,0,0.2) !important;
+            backdrop-filter: blur(2px);
+        }
+
+        .tile:active {
+            transform: scale(0.95); /* Simple press effect, tilt handled in JS */
+        }
+
+        .tile-small { grid-column: span 1; height: var(--tile-size-small); }
+        .tile-wide { grid-column: span 2; height: var(--tile-size-small); } /* Actually should be same height as small */
+        .tile-large { grid-column: span 2; height: var(--tile-size-wide); }
+
+        .tile-label {
+            position: absolute;
+            bottom: 4px;
+            left: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+        }
+
+        .tile-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 32px;
+        }
+
+        /* Edit Mode */
+        .tile.shake {
+            animation: shake 0.3s infinite ease-in-out alternate;
+            z-index: 100;
+        }
+        @keyframes shake {
+            from { transform: rotate(1deg); }
+            to { transform: rotate(-1deg); }
+        }
+        .edit-overlay {
+            position: absolute;
+            top: 0; right: 0;
+            width: 30px; height: 30px;
+            background: white;
+            color: black;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            border-radius: 0 0 0 10px;
+            z-index: 10;
+        }
+        .tile.shake .edit-overlay { display: flex; }
+
+        /* App List */
+        #app-list {
+            z-index: 60;
+            transform: translateX(100%);
+            background-color: var(--bg-color);
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        #app-list.active {
+            transform: translateX(0);
+        }
+
+        .list-group-header {
+            width: 45px;
+            height: 45px;
+            border: 2px solid var(--accent-color);
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: 600;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            background: black; /* ensure cover */
+        }
+
+        #jump-list {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #222;
+            z-index: 70;
+            display: none;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 20px;
+            align-content: center;
+        }
+        .jump-char {
+            height: 60px;
+            background: black;
+            border: 2px solid #444;
+            color: #666;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+        }
+        .jump-char.active {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+
+        #context-menu {
+            position: absolute;
+            background: #eee;
+            color: black;
+            width: 200px;
+            z-index: 300;
+            display: none;
+            flex-direction: column;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            transform-origin: top left;
+            animation: openMenu 0.2s ease-out;
+        }
+        @keyframes openMenu { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+        .ctx-item { padding: 15px; font-size: 16px; border-bottom: 1px solid #ccc; }
+        .ctx-item:active { background: #ddd; }
+
+        .app-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 0;
+            cursor: pointer;
+        }
+
+        .app-icon {
+            width: 40px;
+            height: 40px;
+            background-color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-size: 20px;
+        }
+
+        .app-name {
+            font-size: 20px;
+            font-weight: 300;
+        }
+
+        /* Status Bar */
+        #status-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 24px;
+            z-index: 200;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            padding-right: 10px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        #action-center {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.95);
+            z-index: 190;
+            transform: translateY(-100%);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            padding: 40px 20px;
+            color: white;
+            display: flex;
+            flex-direction: column;
+        }
+        #action-center.open {
+            transform: translateY(0);
+        }
+
+        #multitask-view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            z-index: 180;
+            display: none; /* Flex when active */
+            align-items: center;
+            overflow-x: auto;
+            padding: 0 40px;
+        }
+        .task-card {
+            width: 220px;
+            height: 380px;
+            background-color: #222;
+            margin-right: 20px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            transform: scale(0.9);
+            transition: transform 0.2s;
+        }
+        .task-card.active {
+            transform: scale(1);
+            border: 2px solid var(--accent-color);
+        }
+        .task-header {
+            padding: 10px;
+            display: flex;
+            align-items: center;
+        }
+        .task-icon { width: 30px; height: 30px; margin-right: 10px; background: var(--accent-color); display:flex; justify-content:center; align-items:center; }
+        .task-title { font-size: 18px; color: white; }
+        .task-preview { flex: 1; background: #333; display: flex; align-items: center; justify-content: center; color: #777; font-size: 40px; }
+        .task-close {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 30px;
+            height: 30px;
+            background: white;
+            color: black;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #virtual-keyboard {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 240px;
+            background-color: #1a1a1a;
+            z-index: 220;
+            transform: translateY(100%);
+            transition: transform 0.2s ease-out;
+            padding: 5px;
+            display: grid;
+            grid-template-rows: repeat(4, 1fr);
+        }
+        #virtual-keyboard.visible {
+            transform: translateY(0);
+        }
+        .kb-row { display: flex; justify-content: center; width: 100%; margin-bottom: 5px; }
+        .kb-key {
+            background: #333;
+            color: white;
+            margin: 2px;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 2px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .kb-key:active { background: white; color: black; }
+        .kb-key-wide { flex: 1.5; }
+        .kb-key-space { flex: 4; }
+        .quick-toggles {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .toggle-btn {
+            background-color: #333;
+            height: 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        .toggle-btn.active {
+            background-color: var(--accent-color);
+            border-color: white;
+        }
+        .toggle-label {
+            font-size: 10px;
+            margin-top: 5px;
+            text-transform: uppercase;
+        }
+        .notification-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .notification-item {
+            background-color: #222;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--accent-color);
+        }
+        .notif-header { font-weight: bold; font-size: 14px; margin-bottom: 4px; }
+        .notif-body { font-size: 12px; color: #ccc; }
+
+        #volume-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 120px;
+            background-color: #1f1f1f;
+            z-index: 210;
+            transform: translateY(-100%);
+            transition: transform 0.2s ease-out;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        #volume-overlay.visible {
+            transform: translateY(0);
+        }
+        .volume-header {
+            display: flex;
+            justify-content: space-between;
+            color: var(--accent-color);
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .volume-slider-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .volume-num { font-size: 32px; font-weight: 300; width: 50px; }
+        .volume-bar { flex: 1; height: 4px; background: #444; position: relative; margin: 0 10px; }
+        .volume-fill { height: 100%; background: var(--accent-color); width: 50%; }
+
+        #toast-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 205;
+            padding: 10px;
+            pointer-events: none;
+        }
+        .toast {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            transform: translateY(-100%);
+            opacity: 0;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .toast-title { font-weight: bold; font-size: 14px; }
+        .toast-msg { font-size: 12px; margin-top: 4px; }
+        #status-bar span {
+            margin-left: 8px;
+        }
+
+        /* App Container (Dummy Apps) */
+        #app-container {
+            z-index: 150;
+            transform: scale(0); /* Hidden by default */
+            opacity: 0;
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+            pointer-events: none; /* Let clicks pass when hidden */
+        }
+
+        #app-container.open {
+            transform: scale(1);
+            opacity: 1;
+            pointer-events: auto;
+            transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.3s ease;
+            transform-origin: center;
+        }
+
+        .app-header {
+            padding: 20px;
+            font-size: 24px; /* Big header like WP apps */
+            font-weight: 300;
+            text-transform: uppercase;
+        }
+
+        .app-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        /* Live Tile Animations */
+        @keyframes flip {
+            0% { transform: rotateY(0); }
+            10% { transform: rotateY(0); }
+            50% { transform: rotateY(180deg); }
+            60% { transform: rotateY(180deg); }
+            100% { transform: rotateY(0); }
+        }
+
+        /* Specific Tile Styles */
+        .tile-people .tile-content {
+            width: 100%; height: 100%;
+            display: flex; flex-wrap: wrap;
+        }
+        .tile-people img {
+            width: 50%; height: 50%; object-fit: cover;
+            display: block;
+        }
+
+        /* Search Bar in App List */
+        #app-search {
+            width: 100%;
+            padding: 10px;
+            background: #fff;
+            border: none;
+            margin-bottom: 20px;
+            font-family: inherit;
+        }
+
+        /* Settings App */
+        .color-option {
+            width: 50px; height: 50px;
+            display: inline-block;
+            margin: 5px;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        .color-option:hover {
+            border-color: #fff;
+        }
